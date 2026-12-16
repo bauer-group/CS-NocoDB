@@ -4,6 +4,15 @@ All notable changes to this project are documented here. This file is maintained
 automatically by [semantic-release](https://github.com/semantic-release/semantic-release)
 on every release to `main`.
 
+## [1.0.30](https://github.com/bauer-group/CS-NocoDB/compare/v1.0.29...v1.0.30) (2026-12-16)
+
+### 🔧 Maintenance
+
+* **deps:** update base image python-alpine [skip ci] ([3da5ff3](https://github.com/bauer-group/CS-NocoDB/commit/3da5ff35a7f81360f688891318b98c45392dfcbe))
+* update Dockerfile version to 1.0.29 ([06acc3c](https://github.com/bauer-group/CS-NocoDB/commit/06acc3c03a939fd714594bb7935e1c7a40689258))
+* update Dockerfile version to 1.0.29 ([f9a8940](https://github.com/bauer-group/CS-NocoDB/commit/f9a89404691db2495f5e658f7eb93f2053e913b3))
+* update Dockerfile version to 1.0.29 ([bd13ff8](https://github.com/bauer-group/CS-NocoDB/commit/bd13ff827fd6deee65ca00847ad68631965a682b))
+
 ## [1.0.29](https://github.com/bauer-group/CS-NocoDB/compare/v1.0.28...v1.0.29) (2026-12-15)
 
 ### 🔧 Maintenance
