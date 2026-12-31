@@ -46,7 +46,7 @@ warning and alerts. Attachments are fetched through their signed link where
 NocoDB provides one; the API token is only ever sent to `api_url`, never to an
 object-storage host or a redirect target elsewhere.
 
-### 2. `nocodb` restore command group
+### 2. `nocodb` command group
 
 Mounted under the engine CLI as `backuphelper nocodb …`:
 
@@ -55,6 +55,7 @@ Mounted under the engine CLI as `backuphelper nocodb …`:
 | `restore-schema <id>` | recreate bases + tables from the export (schema-aware: skips system/virtual/pk columns, carries Select options into `dtxp`). `--base/--table/--skip-existing/--force` |
 | `restore-records <id>` | batched (100) record re-insert into existing tables, strips system fields. `--base/--table/--with-attachments/--force` |
 | `restore-attachments <id>` | re-upload + relink attachments onto existing records, matched by original id. Files come from `attachments.json`; exports without it fall back to a 4-strategy file finder. `--base/--table/--force` |
+| `healthcheck` | the image's `HEALTHCHECK`: `backuphelper healthcheck`, plus unhealthy when no job is configured or no source is active |
 
 ### 3. `post_restore` hook
 

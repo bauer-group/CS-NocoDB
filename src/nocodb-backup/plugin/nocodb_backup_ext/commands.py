@@ -13,6 +13,8 @@ restore-attachments``. Ported 1:1 from the bespoke ``cli.py``:
                         matching records by their original id. The file of each
                         attachment comes from the export's attachments.json;
                         snapshots without it use the 4-strategy file finder.
+* healthcheck         — the image's HEALTHCHECK: the engine's own check, plus
+                        unhealthy when the container has nothing to back up.
 
 The two *generic* restore paths the bespoke also had — the raw pg_dump restore
 and the data-file extract — are provided by the engine itself:
@@ -36,11 +38,16 @@ import typer
 
 from ._snapshot import SnapshotError, open_export
 # shared with the exporter — must match
-from .rest_source import ATTACHMENT_INDEX, _attachment_key, _sanitize_filename
+from .rest_source import (
+    ATTACHMENT_INDEX,
+    NocoDBRestSource,
+    _attachment_key,
+    _sanitize_filename,
+)
 
 app = typer.Typer(
     name="nocodb",
-    help="NocoDB REST-API restore commands (schema / records / attachments).",
+    help="NocoDB restore commands (schema / records / attachments) and healthcheck.",
     no_args_is_help=True,
 )
 
@@ -59,6 +66,50 @@ def _require_base_for_table(base: Optional[str], table: Optional[str]) -> None:
     if table and not base:
         typer.echo("--table requires --base to be specified.", err=True)
         raise typer.Exit(1)
+
+
+# ── Healthcheck ──────────────────────────────────────────────────────────────
+def _delivers(source: dict) -> bool:
+    """Whether a run backs this source up, rather than skipping it."""
+    # The engine's own toggle, so check and run agree on every value. Private:
+    # the plugin tests gate the image build and notice when it is renamed.
+    from backuphelper.runner import _enabled
+
+    if not _enabled(source.get("enabled", True)):
+        return False
+    if source.get("type") == "s3":
+        return bool(source.get("bucket"))
+    if source.get("type") == "nocodb-rest":
+        rest = NocoDBRestSource(source)
+        return rest.enabled and bool(rest.api_token)
+    return True
+
+
+def _nothing_configured(jobs: list) -> Optional[str]:
+    """Why these jobs can never back anything up, None when one of them can."""
+    if not jobs:
+        return ("no backup job is configured - BACKUP_CONFIG_JSON is missing or has no jobs "
+                "(a compose file from before the BackupHelper engine does not set it)")
+    if not any(_delivers(source.model_dump()) for job in jobs for source in job.sources):
+        return "no backup source is active - all are switched off or lack their API token"
+    return None
+
+
+@app.command()
+def healthcheck() -> None:
+    """The engine's healthcheck, but unhealthy at once when no backup is configured."""
+    # Imported here: backuphelper.cli mounts this module while it is loading.
+    from backuphelper.cli import healthcheck as engine_healthcheck
+    from backuphelper.config.loader import ConfigError, load_config
+
+    try:
+        problem = _nothing_configured(load_config().jobs)
+    except (ConfigError, OSError):
+        problem = None  # the engine's check reports a config that does not load
+    if problem:
+        typer.echo(f"unhealthy: {problem}")
+        raise typer.Exit(1)
+    engine_healthcheck()
 
 
 # ── Schema helpers (ported 1:1) ──────────────────────────────────────────────

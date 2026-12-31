@@ -253,7 +253,8 @@ Jeder Lauf endet in einem von drei Status. Der Status bestimmt Exit-Code, Alert 
 Bis BackupHelper 1.7.6 endete ein Lauf mit fehlgeschlagener Komponente nur in `warning`
 (Exit 0), solange eine andere Komponente gelang. Abgeschaltete Komponenten (`NOCODB_BACKUP_DATABASE_DUMP`,
 `NOCODB_BACKUP_INCLUDE_FILES` oder `NOCODB_BACKUP_API_EXPORT` auf `false`) und ein leeres
-`NOCODB_API_TOKEN` erzeugen keine Komponente und beeinflussen den Status nicht.
+`NOCODB_API_TOKEN` erzeugen keine Komponente und beeinflussen den Status nicht. Ist gar keine
+Komponente aktiv, endet der Lauf in `success`, der Container ist aber `unhealthy`.
 
 ### CLI-Befehle
 
@@ -772,10 +773,13 @@ docker logs -f ${STACK_NAME}_BACKUP
 
 #### Healthcheck
 
-Der Healthcheck des Backup-Containers (`backuphelper healthcheck` aus der
-BackupHelper-Engine) meldet, ob Backups funktionieren, nicht nur, ob der Prozess laeuft.
-Ab BackupHelper 1.7.7 ist der Container `unhealthy`, wenn
+Der Healthcheck des Backup-Containers (`backuphelper nocodb healthcheck`, baut auf dem
+der BackupHelper-Engine auf) meldet, ob Backups funktionieren, nicht nur, ob der Prozess
+laeuft. Der Container ist `unhealthy`, wenn
 
+- kein Backup eingerichtet ist: kein Job in `BACKUP_CONFIG_JSON` (z. B. eine alte
+  Compose-Datei mit neuem Image) oder keine aktive Quelle (alle abgeschaltet, REST-Export
+  ohne `NOCODB_API_TOKEN`),
 - `/data` fuer den Container nicht beschreibbar ist,
 - der letzte Lauf in `error` endete oder sein Snapshot eine fehlgeschlagene Komponente
   hat - bis ein neuerer Lauf mit `success` oder `warning` endet,
@@ -783,16 +787,23 @@ Ab BackupHelper 1.7.7 ist der Container `unhealthy`, wenn
   oder
 - noch kein Backup gelaufen ist und der Container vor mehr als 26 Stunden startete.
 
+`unhealthy` ist nur eine Anzeige: Docker startet den Container deshalb nicht neu
+(`restart: unless-stopped` greift nur, wenn der Prozess endet). Neu gestartet wird er nur
+von Zusatzdiensten wie Autoheal oder von Docker Swarm. Ohne das Profil `backup` startet kein
+Backup-Container, also gibt es auch kein `unhealthy`. Wird das Profil spaeter abgeschaltet,
+laeuft ein vorhandener Container weiter, bis er entfernt wird:
+`docker compose --profile backup rm -sf nocodb-backup`.
+
 ```bash
 # Backup-Container Health
 docker inspect ${STACK_NAME}_BACKUP --format='{{.State.Health.Status}}'
 
 # Urteil und Grund
-docker exec ${STACK_NAME}_BACKUP backuphelper healthcheck
+docker exec ${STACK_NAME}_BACKUP backuphelper nocodb healthcheck
 # unhealthy: the last backup failed: snapshot 2026-07-05_05-15-00 (job main) at 2026-07-05T05:15:00+00:00: failed component(s): nocodb
 ```
 
-- **Nach dem Upgrade auf 1.7.7** ist ein Deployment, dessen neuester Snapshot schon eine
+- **Nach dem Upgrade auf BackupHelper 1.7.7** ist ein Deployment, dessen neuester Snapshot schon eine
   fehlgeschlagene Komponente hat, sofort `unhealthy`, bis ein vollstaendiger Snapshot
   existiert. Die Quelle reparieren (z. B. ein abgelaufenes `NOCODB_API_TOKEN`) oder
   abschalten (siehe [Alerting](#alerting)).
@@ -803,7 +814,7 @@ docker exec ${STACK_NAME}_BACKUP backuphelper healthcheck
   Container gleich danach `unhealthy`, und ein noch wartendes `docker compose up --wait`
   schlaegt fehl.
 
-Alle Regeln:
+Alle Regeln der Engine:
 [BackupHelper-Deployment-Doku](https://github.com/bauer-group/CS-BackupHelper/blob/main/docs/deployment.md#the-functional-healthcheck).
 
 ### Troubleshooting
@@ -1217,7 +1228,8 @@ the [health check](#health-check):
 Up to BackupHelper 1.7.6 a run with a failed component only ended in `warning` (exit 0)
 as long as another component succeeded. Switched-off components (`NOCODB_BACKUP_DATABASE_DUMP`, `NOCODB_BACKUP_INCLUDE_FILES` or
 `NOCODB_BACKUP_API_EXPORT` set to `false`) and an empty `NOCODB_API_TOKEN` produce no
-component and do not affect the status.
+component and do not affect the status. With no component active at all, the run ends in
+`success`, but the container is `unhealthy`.
 
 ### CLI Commands
 
@@ -1729,10 +1741,13 @@ docker logs -f ${STACK_NAME}_BACKUP
 
 #### Health Check
 
-The backup container's health check (`backuphelper healthcheck`, from the BackupHelper
-engine) reports whether backups work, not only whether the process runs. Since
-BackupHelper 1.7.7 the container is `unhealthy` when
+The backup container's health check (`backuphelper nocodb healthcheck`, built on the one
+of the BackupHelper engine) reports whether backups work, not only whether the process
+runs. The container is `unhealthy` when
 
+- no backup is configured: no job in `BACKUP_CONFIG_JSON` (e.g. an old compose file with a
+  new image) or no active source (all switched off, REST export without
+  `NOCODB_API_TOKEN`),
 - `/data` is not writable by the container,
 - the most recent run ended in `error` or its snapshot has a failed component - until a
   newer run ends in `success` or `warning`,
@@ -1740,16 +1755,23 @@ BackupHelper 1.7.7 the container is `unhealthy` when
   or
 - no backup has run yet and the container started more than 26 hours ago.
 
+`unhealthy` is only a status: Docker does not restart the container for it
+(`restart: unless-stopped` acts only when the process exits). Only add-ons such as
+Autoheal, or Docker Swarm, restart it. Without the `backup` profile no backup container
+starts, so there is no `unhealthy` either. When the profile is switched off later, an
+existing container keeps running until it is removed:
+`docker compose --profile backup rm -sf nocodb-backup`.
+
 ```bash
 # Backup container health
 docker inspect ${STACK_NAME}_BACKUP --format='{{.State.Health.Status}}'
 
 # Verdict and reason
-docker exec ${STACK_NAME}_BACKUP backuphelper healthcheck
+docker exec ${STACK_NAME}_BACKUP backuphelper nocodb healthcheck
 # unhealthy: the last backup failed: snapshot 2026-07-05_05-15-00 (job main) at 2026-07-05T05:15:00+00:00: failed component(s): nocodb
 ```
 
-- **After the upgrade to 1.7.7** a deployment whose newest snapshot already has a failed
+- **After the upgrade to BackupHelper 1.7.7** a deployment whose newest snapshot already has a failed
   component is `unhealthy` right away, until a complete snapshot exists. Repair the source
   (e.g. an expired `NOCODB_API_TOKEN`) or switch it off (see [Alerting](#alerting-1)).
 - **`NOCODB_BACKUP_KEEP_LOCAL_ARCHIVE=false`** is monitored as well: the container records
@@ -1759,7 +1781,7 @@ docker exec ${STACK_NAME}_BACKUP backuphelper healthcheck
   `unhealthy` right after it, and a `docker compose up --wait` that is still waiting
   fails.
 
-All rules:
+All rules of the engine:
 [BackupHelper deployment guide](https://github.com/bauer-group/CS-BackupHelper/blob/main/docs/deployment.md#the-functional-healthcheck).
 
 ### Troubleshooting

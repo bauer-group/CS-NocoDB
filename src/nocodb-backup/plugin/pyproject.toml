@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "backuphelper-nocodb"
 version = "0.1.0"
-description = "NocoDB REST-API export source + restore commands for the BAUER GROUP BackupHelper engine"
+description = "NocoDB REST-API export source + restore commands and healthcheck for the BAUER GROUP BackupHelper engine"
 readme = "README.md"
 requires-python = ">=3.14"
 license = "MIT"

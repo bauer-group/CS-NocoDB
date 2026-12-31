@@ -417,7 +417,7 @@ NocoDB/
 │           ├── pyproject.toml            # Entry Points: Quelle, CLI-Gruppe, Hook
 │           ├── nocodb_backup_ext/
 │           │   ├── rest_source.py        # Quelle nocodb-rest (REST-API-Export)
-│           │   ├── commands.py           # backuphelper nocodb restore-*
+│           │   ├── commands.py           # backuphelper nocodb restore-* / healthcheck
 │           │   ├── hooks.py              # post_restore: Redis-Cache leeren (Cluster)
 │           │   └── _snapshot.py          # Snapshot fuer die restore-Befehle oeffnen
 │           └── tests/                    # Unit-Tests
@@ -1108,7 +1108,7 @@ NocoDB/
 │           ├── pyproject.toml            # Entry points: source, CLI group, hook
 │           ├── nocodb_backup_ext/
 │           │   ├── rest_source.py        # nocodb-rest source (REST API export)
-│           │   ├── commands.py           # backuphelper nocodb restore-*
+│           │   ├── commands.py           # backuphelper nocodb restore-* / healthcheck
 │           │   ├── hooks.py              # post_restore: empty the Redis cache (cluster)
 │           │   └── _snapshot.py          # Opens a snapshot for the restore commands
 │           └── tests/                    # Unit tests

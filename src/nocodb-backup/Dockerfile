@@ -11,7 +11,8 @@
 #    * `nocodb-rest` Source  — REST-API export (bases/tables/schema/records/
 #                              attachments) as one snapshot component.
 #    * `nocodb` command group — restore-schema / restore-records /
-#                              restore-attachments, mounted under the engine CLI.
+#                              restore-attachments / healthcheck, mounted under
+#                              the engine CLI.
 #    * `post_restore` hook    — empties the NocoDB instances' Redis cache after a
 #                              database restore (cluster stacks, NOCODB_REDIS_URL).
 #  The engine discovers all three via entry points at runtime. The raw DB dump and
@@ -64,7 +65,13 @@ LABEL com.bauer-group.image.component="backup"
 LABEL com.bauer-group.image.stack="nocodb"
 LABEL org.opencontainers.image.version="1.0.32"
 
-# Drop back to the engine's non-root user; inherit ENTRYPOINT + HEALTHCHECK.
+# The engine's healthcheck (same timing), plus unhealthy when no backup is
+# configured: the engine alone reports a daemon without jobs as healthy for 26 h
+# after every start, and a run without any active source as a success.
+HEALTHCHECK --interval=60s --timeout=10s --start-period=20s --retries=3 \
+    CMD backuphelper nocodb healthcheck || exit 1
+
+# Drop back to the engine's non-root user; inherit ENTRYPOINT.
 # The compose files override it with user: "0:0" - nocodb-server writes its
 # data volume as root, and a restore of that volume has to write there too.
 USER backup
